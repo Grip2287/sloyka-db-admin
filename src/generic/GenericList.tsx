@@ -1,4 +1,4 @@
-// src/generic/GenericList.tsx — список любой таблицы: поиск, фильтры, сортировка, страницы.
+// src/generic/GenericList.tsx — список любого раздела: поиск, фильтры, сортировка, страницы.
 import {
   ListBase,
   useListContext,
@@ -18,15 +18,13 @@ import {
   Text,
   Empty,
 } from "sloyka";
-import { adminConfig } from "../admin.config";
+import { useAdminConfig } from "../config";
 import {
-  fieldLabel,
-  getMeta,
-  getResourceMeta,
-  tableLabel,
+  useLabels,
+  useResourceSchema,
   type FieldMeta,
   type ResourceMeta,
-} from "../meta";
+} from "../schema";
 import {
   RouterLink,
   ListPagination,
@@ -37,17 +35,16 @@ import {
 } from "../ui/shared";
 import { FieldValue, isNumeric } from "./fields";
 
-const LIST_SKIP = new Set(["text", "json", "other"]);
+const LIST_SKIP = new Set(["text", "json"]);
 
-const listFields = (r: ResourceMeta): FieldMeta[] => {
-  const chosen = adminConfig.tables?.[r.name]?.listFields;
+export const listFields = (r: ResourceMeta, chosen?: string[]): FieldMeta[] => {
   if (chosen)
     return chosen
       .map((n) => r.fields.find((f) => f.name === n))
       .filter((f): f is FieldMeta => !!f);
-  const pk = r.fields.find((f) => f.name === r.primaryKey);
+  const pk = r.fields.find((f) => f.name === "id");
   const rest = r.fields.filter(
-    (f) => f.name !== r.primaryKey && !LIST_SKIP.has(f.type),
+    (f) => f.name !== "id" && !LIST_SKIP.has(f.type),
   );
   return [...(pk ? [pk] : []), ...rest].slice(0, 6);
 };
@@ -61,6 +58,7 @@ const ChoiceFilter = ({
   field: FieldMeta;
 }) => {
   const [value, setValue] = useSelectFilter(field.name);
+  const { fieldLabel } = useLabels();
   const label = fieldLabel(table, field.name);
   const options =
     field.type === "boolean"
@@ -88,11 +86,12 @@ const Filters = ({ r, fields }: { r: ResourceMeta; fields: FieldMeta[] }) => {
   const choiceFields = r.fields
     .filter((f) => f.type === "boolean" || (f.type === "enum" && f.choices))
     .slice(0, 2);
-  const readOnly = getMeta()?.readOnly;
+  const readOnly = r.readOnly;
+  const { fieldLabel } = useLabels();
 
   const sortOptions = fields.flatMap((f) => {
     const label = fieldLabel(r.name, f.name);
-    const field = f.name === r.primaryKey ? "id" : f.name;
+    const field = f.name;
     return [
       { value: `${field}:ASC`, label: `${label} ↑` },
       { value: `${field}:DESC`, label: `${label} ↓` },
@@ -132,7 +131,9 @@ const Filters = ({ r, fields }: { r: ResourceMeta; fields: FieldMeta[] }) => {
 const ListView = ({ r }: { r: ResourceMeta }) => {
   const { data = [], isPending, total, error } = useListContext();
   const redirect = useRedirect();
-  const fields = listFields(r);
+  const { resources } = useAdminConfig();
+  const { tableLabel, fieldLabel } = useLabels();
+  const fields = listFields(r, resources[r.name]?.listFields);
 
   return (
     <Stack gap={4}>
@@ -161,7 +162,7 @@ const ListView = ({ r }: { r: ResourceMeta }) => {
             key: f.name,
             title: fieldLabel(r.name, f.name),
             align: isNumeric(f) ? ("right" as const) : undefined,
-            width: f.name === r.primaryKey ? ("min" as const) : undefined,
+            width: f.name === "id" ? ("min" as const) : undefined,
             render: (row: Record<string, unknown>) => (
               <FieldValue field={f} value={row[f.name]} />
             ),
@@ -175,8 +176,17 @@ const ListView = ({ r }: { r: ResourceMeta }) => {
 
 export const GenericList = () => {
   const name = useResourceContext() ?? "";
-  const r = getResourceMeta(name);
-  if (!r) return <Empty icon="alert" title={`Таблица «${name}» не найдена`} />;
+  const { schema: r, isPending, error } = useResourceSchema(name);
+  if (isPending) return <Skeleton variant="table" rows={10} />;
+  if (error)
+    return (
+      <Empty
+        icon="alert"
+        title="Не удалось загрузить данные"
+        text={(error as Error).message}
+      />
+    );
+  if (!r) return <Empty icon="alert" title={`Раздел «${name}» не найден`} />;
   return (
     <ListBase sort={{ field: "id", order: "DESC" }} perPage={20}>
       <ListView r={r} />

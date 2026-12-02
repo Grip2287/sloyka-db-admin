@@ -1,4 +1,4 @@
-// src/resources/orders.tsx — раздел «Заказы»: список, правка, создание.
+// playground/src/resources/orders.tsx — раздел «Заказы»: список, правка, создание.
 import { useState } from "react";
 import {
   ListBase,
@@ -39,18 +39,18 @@ import {
   useSearchFilter,
   useSelectFilter,
   useSortSelect,
+  NumberInput,
+  SelectInput,
+  DateInput,
+  ReferenceSelectInput,
+} from "sloyka-admin";
+import {
   money,
   date,
   ORDER_STATUSES,
   orderStatus,
   filterOptions,
-} from "../ui/shared";
-import {
-  NumberInput,
-  SelectInput,
-  DateInput,
-  ReferenceSelectInput,
-} from "../inputs";
+} from "../shop";
 
 const fullName = (c?: { first_name: string; last_name: string }) =>
   c ? `${c.first_name} ${c.last_name}` : "…";

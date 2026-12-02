@@ -1,21 +1,20 @@
-// src/generic/GenericDashboard.tsx — обзор рабочей базы: сколько записей в каждой таблице.
+// src/generic/GenericDashboard.tsx — главная страница: виджеты из config.dashboard и разделы.
 import { useGetList } from "ra-core";
-import {
-  Stack,
-  PageHeader,
-  Grid,
-  Card,
-  Text,
-  Button,
-  Banner,
-  KeyValue,
-  type IconName,
-} from "sloyka";
-import { adminConfig } from "../admin.config";
-import { getMeta, getMetaError, tableLabel } from "../meta";
+import { Stack, PageHeader, Grid, Card, Text, Button, Banner } from "sloyka";
+import { useAdminConfig, type DashboardWidget } from "../config";
+import { useLabels } from "../schema";
 import { RouterLink } from "../ui/shared";
+import {
+  AlertBanner,
+  BreakdownChart,
+  ByMonthChart,
+  LatestTable,
+  TotalsRow,
+} from "./DashboardWidgets";
 
 const TableCard = ({ name }: { name: string }) => {
+  const { resources } = useAdminConfig();
+  const { tableLabel } = useLabels();
   const { total, isPending, error } = useGetList(name, {
     pagination: { page: 1, perPage: 1 },
   });
@@ -23,7 +22,7 @@ const TableCard = ({ name }: { name: string }) => {
     <Card>
       <Card.Head
         title={tableLabel(name)}
-        icon={(adminConfig.tables?.[name]?.icon ?? "grid") as IconName}
+        icon={resources[name]?.icon ?? "grid"}
       />
       <Text as="title">
         {error
@@ -42,49 +41,74 @@ const TableCard = ({ name }: { name: string }) => {
   );
 };
 
-export const GenericDashboard = () => {
-  const meta = getMeta();
-  const visible = (meta?.resources ?? []).filter(
-    (r) => !adminConfig.tables?.[r.name]?.hidden,
-  );
-  const skipped = Object.entries(meta?.skipped ?? {});
-  const error = getMetaError();
-
-  if (error) {
-    return (
-      <Stack gap={4}>
-        <PageHeader title="Обзор" />
-        <Banner tone="crit" icon="alert" title="Нет связи с базой">
-          {`${error} Проверьте, что сервер запущен и VITE_API_URL в .env указывает на него.`}
-        </Banner>
-      </Stack>
+// Раскладка: предупреждения → плитки с числами → графики (по два в ряд) → последние записи.
+// Виджеты разделов, которых нет в настройках, пропускаются.
+const Widgets = ({ widgets }: { widgets: DashboardWidget[] }) => {
+  const { resources } = useAdminConfig();
+  const known = widgets.filter((w) => resources[w.table]);
+  const of = <T extends DashboardWidget["type"]>(type: T) =>
+    known.filter(
+      (w): w is Extract<DashboardWidget, { type: T }> => w.type === type,
     );
-  }
+  const charts = known.filter(
+    (w) => w.type === "by-month" || w.type === "breakdown",
+  );
+
+  return (
+    <>
+      {of("alert").map((w, i) => (
+        <AlertBanner key={`a${i}`} w={w} />
+      ))}
+      {of("total").length > 0 && <TotalsRow widgets={of("total")} />}
+      {charts.length > 0 && (
+        <Grid columns={charts.length > 1 ? 2 : 1}>
+          {charts.map((w, i) =>
+            w.type === "by-month" ? (
+              <ByMonthChart key={`c${i}`} w={w} />
+            ) : (
+              <BreakdownChart
+                key={`c${i}`}
+                w={w as Extract<DashboardWidget, { type: "breakdown" }>}
+              />
+            ),
+          )}
+        </Grid>
+      )}
+      {of("latest").map((w, i) => (
+        <LatestTable key={`l${i}`} w={w} />
+      ))}
+    </>
+  );
+};
+
+export const GenericDashboard = () => {
+  const config = useAdminConfig();
+  const visible = Object.entries(config.resources)
+    .filter(([, r]) => !r.hidden)
+    .map(([name]) => name);
 
   return (
     <Stack gap={4}>
       <PageHeader title="Обзор" />
-      {meta?.readOnly && (
+      {config.readOnly && (
         <Banner tone="warn" icon="info" title="Режим «только чтение»">
-          Сервер запущен с READ_ONLY=true: данные можно смотреть, но не менять.
+          Данные можно смотреть, но не менять.
         </Banner>
       )}
       {visible.length === 0 ? (
-        <Banner tone="warn" icon="alert" title="В базе нет таблиц для показа">
-          Проверьте DATABASE_URL и TABLES в server/.env.
+        <Banner tone="warn" icon="alert" title="Нет разделов для показа">
+          Передайте разделы в SloykaAdmin: config.resources.
         </Banner>
       ) : (
-        <Grid columns="auto">
-          {visible.map((r) => (
-            <TableCard key={r.name} name={r.name} />
-          ))}
-        </Grid>
-      )}
-      {skipped.length > 0 && (
-        <Card>
-          <Card.Head title="Не показаны" icon="info" />
-          <KeyValue items={skipped.map(([name, why]) => [name, why])} />
-        </Card>
+        <>
+          {config.dashboard && <Widgets widgets={config.dashboard} />}
+          <Text as="section">Разделы</Text>
+          <Grid columns="auto">
+            {visible.map((name) => (
+              <TableCard key={name} name={name} />
+            ))}
+          </Grid>
+        </>
       )}
     </Stack>
   );

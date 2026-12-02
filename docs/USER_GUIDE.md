@@ -1,331 +1,179 @@
-# Руководство пользователя
+# Руководство: sloyka-admin
 
-Пошагово: как установить админку, посмотреть её на тестовых данных, подключить свою базу и настроить экраны.
+## 1. Установка в готовый проект
 
-- [1. Что понадобится](#1-что-понадобится)
-- [2. Установка](#2-установка)
-- [3. Демо-режим за минуту](#3-демо-режим-за-минуту)
-- [4. Подключение своей базы](#4-подключение-своей-базы)
-- [5. Сотрудники и вход](#5-сотрудники-и-вход)
-- [6. Настройка экранов без программирования](#6-настройка-экранов-без-программирования)
-- [7. Свои экраны для важных таблиц](#7-свои-экраны-для-важных-таблиц)
-- [8. Другой бэкенд вместо нашего сервера](#8-другой-бэкенд-вместо-нашего-сервера)
-- [9. Выкладка на сервер](#9-выкладка-на-сервер)
-- [10. Частые проблемы](#10-частые-проблемы)
-
----
-
-## 1. Что понадобится
-
-| Что | Зачем | Где взять |
-|---|---|---|
-| **Node.js 20.19+** | админка (интерфейс) | https://nodejs.org |
-| **npm** или **pnpm** | установка пакетов | npm идёт с Node.js; pnpm: `npm i -g pnpm` |
-| **uv** | сервер на Python (только для своей базы) | https://docs.astral.sh/uv/ — сам скачает нужный Python |
-| **Git** | клонирование репозитория | https://git-scm.com |
-
-> **Windows и PowerShell.** Если `npm` пишет «выполнение сценариев отключено», используйте `npm.cmd` вместо `npm` (и `npx.cmd`, `pnpm.cmd`) — или разрешите скрипты для своего пользователя: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-
----
-
-## 2. Установка
-
-### Вариант А. Клонировать репозиторий
+Нужен React-проект (Vite, Next.js, CRA, Remix — любой) на React 18 или 19.
 
 ```bash
-git clone https://github.com/Grip2287/sloyka-db-admin.git
-cd sloyka-db-admin
-npm install        # или: pnpm install
+npm install sloyka-admin sloyka ra-core @tanstack/react-query react-router-dom
 ```
 
-### Вариант Б. Новый проект из шаблона, без истории git
-
-```bash
-npx degit Grip2287/sloyka-db-admin my-admin      # или: pnpm dlx degit Grip2287/sloyka-db-admin my-admin
-cd my-admin
-npm install                                      # или: pnpm install
-```
-
-`degit` скачивает последнюю версию шаблона с GitHub в новую папку. Это удобно, когда админка нужна под новый проект.
-
----
-
-## 3. Демо-режим за минуту
-
-```bash
-npm run dev        # или: pnpm dev
-```
-
-Откройте http://localhost:5173. Логины и пароли демо-пользователей лежат в `src/users.json`.
-
-В демо-режиме данные — тестовый магазин (заказы, клиенты, товары) **в памяти браузера**: после перезагрузки страницы всё возвращается к исходному. Сервер и база не нужны.
-
-Демо включается, когда **нет** переменной `VITE_API_URL` (см. ниже).
-
----
-
-## 4. Подключение своей базы
-
-Схема работы:
-
-```
-Браузер (админка) ──HTTP──► сервер server/ (FastAPI) ──SQL──► ваша база
-                  ◄─────── JSON ──────────────────────────────
-```
-
-Сервер при запуске **читает структуру** вашей базы (таблицы, поля, типы, ключи, связи) и отдаёт её админке. Админка по ней **сама строит** меню, таблицы и формы. Структуру базы сервер не меняет и своих таблиц в неё не добавляет.
-
-Поддерживаются **PostgreSQL**, **MySQL/MariaDB** и **SQLite**.
-
-### Шаг 1. Настройте сервер
-
-```bash
-cd server
-cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
-```
-
-Откройте `server/.env` и укажите свою базу:
-
-```ini
-DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/shop
-TABLES=orders,clients,products      # какие таблицы показать
-READ_ONLY=true                      # для начала — только просмотр
-HIDDEN_FIELDS=clients.password_hash # что не показывать никогда
-```
-
-Все настройки с пояснениями — в [`server/.env.example`](../server/.env.example).
-
-### Шаг 2. Установите зависимости сервера
-
-```bash
-uv sync --extra postgres      # PostgreSQL
-uv sync --extra mysql         # MySQL / MariaDB
-uv sync                       # SQLite — ничего лишнего не нужно
-```
-
-### Шаг 3. Создайте сотрудника для входа
-
-```bash
-uv run python -m app.create_user admin "Анна Петрова"
-```
-
-Команда дважды спросит пароль (не меньше 8 символов). Подробнее — в разделе 5.
-
-### Шаг 4. Запустите сервер
-
-```bash
-uv run python -m app
-```
-
-В журнале появится строка `Таблицы в админке: …` — это то, что увидит админка. Если какая-то таблица не показана, рядом будет причина.
-
-Проверка: http://localhost:8000/health отвечает `{"status":"ok"}`, а http://localhost:8000/docs показывает описание API.
-
-### Шаг 5. Направьте админку на сервер
-
-В **корне проекта** (не в `server/`):
-
-```bash
-cp .env.example .env
-```
-
-и раскомментируйте строку:
-
-```ini
-VITE_API_URL=http://localhost:8000
-```
-
-Перезапустите `npm run dev`, откройте http://localhost:5173 и войдите под сотрудником из шага 3.
-
-### Какие таблицы подходят
-
-| Таблица | Что будет |
-|---|---|
-| С первичным ключом из одного поля (`id`, `order_id`, `code`, UUID…) | Показывается: список, поиск, фильтры, правка |
-| Без первичного ключа | Не показывается (админка не сможет найти конкретную строку) |
-| С составным ключом (`PRIMARY KEY (a, b)`) | Не показывается |
-| С полем `id`, которое не является ключом | Не показывается |
-
-Список пропущенных таблиц с причинами — на странице «Обзор» и в журнале сервера.
-
-### Как поля превращаются в экраны
-
-| Тип в базе | В таблице | В форме |
-|---|---|---|
-| `VARCHAR`, `CHAR` | текст | однострочное поле |
-| `TEXT`, длинный `VARCHAR` | (не в списке по умолчанию) | многострочное поле |
-| `INTEGER`, `NUMERIC`, `FLOAT` | число, по правому краю | числовое поле |
-| `BOOLEAN` | «Да» / «Нет» | переключатель |
-| `DATE` | 06.11.2026 | календарь |
-| `TIMESTAMP`, `DATETIME` | 06.11.2026, 14:30 | поле «ГГГГ-ММ-ДД ЧЧ:ММ» |
-| `ENUM` | метка | выпадающий список |
-| Внешний ключ (`REFERENCES clients`) | имя записи из `clients` | выпадающий список из `clients` |
-| `JSON`, массивы | текст | только просмотр |
-| `BYTEA`, `BLOB` | не показывается | не показывается |
-
-Обязательные поля (`NOT NULL` без значения по умолчанию) проверяются в форме. Значения по умолчанию из базы (`DEFAULT now()`, автонумерация) ставит сама база.
-
-### Безопасность рабочей базы
-
-1. **Начните с `READ_ONLY=true`.** Посмотрите, что админка показывает, и только потом разрешайте правку.
-2. **Перечислите таблицы в `TABLES`.** Не показывайте всю базу целиком.
-3. **Скройте секреты** через `HIDDEN_FIELDS`: хэши паролей, токены, персональные данные, которые сотрудникам не нужны.
-4. **Отдельный пользователь базы.** Создайте для сервера пользователя БД с правами только на нужные таблицы (в `READ_ONLY` — только `SELECT`).
-5. **Резервная копия** перед тем, как разрешить правку.
-
-Пример пользователя PostgreSQL только для чтения:
-
-```sql
-CREATE USER admin_panel WITH PASSWORD 'сложный-пароль';
-GRANT CONNECT ON DATABASE shop TO admin_panel;
-GRANT USAGE ON SCHEMA public TO admin_panel;
-GRANT SELECT ON orders, clients, products TO admin_panel;
--- когда разрешите правку:
--- GRANT INSERT, UPDATE, DELETE ON orders, clients, products TO admin_panel;
-```
-
-### Попробовать без своей базы
-
-```bash
-cd server
-uv run python -m app.demo_db     # создаст демо-магазин в DATABASE_URL (по умолчанию server/data/demo.db)
-```
-
-Команда ничего не делает, если таблицы `customers`/`products`/`orders` уже есть. **Не запускайте её на рабочей базе.**
-
----
-
-## 5. Сотрудники и вход
-
-Сотрудники админки хранятся **не в рабочей базе**, а в отдельной (`AUTH_DATABASE_URL`, по умолчанию файл `server/data/admin.db`).
-
-| Действие | Команда (из папки `server/`) |
-|---|---|
-| Создать сотрудника | `uv run python -m app.create_user anna "Анна Петрова"` |
-| Сменить пароль | та же команда с тем же логином |
-| Пароль из скрипта | `echo "пароль" \| uv run python -m app.create_user anna "Анна" --password-stdin` |
-
-- Пароли хранятся в виде хэша (scrypt), токены входа — тоже в виде хэша.
-- Вход действует `SESSION_HOURS` часов (по умолчанию 12), потом нужно войти снова.
-- После 5 неверных паролей подряд вход для этого логина блокируется на минуту.
-
----
-
-## 6. Настройка экранов без программирования
-
-Всё в одном файле: [`src/admin.config.ts`](../src/admin.config.ts).
+Стили Sloyka подключаются один раз, в точке входа проекта:
 
 ```ts
-export const adminConfig: AdminConfig = {
-  brand: { mark: "М", name: "Мой магазин" },     // шапка, вход, подвал
-  order: ["orders", "clients", "products"],      // порядок в меню
-  tables: {
+import "sloyka/styles.css";
+```
+
+## 2. Маршрут `/admin`
+
+**Проект на react-router** — добавьте маршрут со звёздочкой и укажите `basename`:
+
+```tsx
+<Route
+  path="/admin/*"
+  element={<SloykaAdmin basename="/admin" dataProvider={dataProvider} config={config} />}
+/>
+```
+
+**Next.js (App Router)** — страница `app/admin/[[...slug]]/page.tsx`:
+
+```tsx
+"use client";
+import "sloyka/styles.css";
+import { SloykaAdmin } from "sloyka-admin";
+import { config, dataProvider } from "@/admin";
+
+export default function AdminPage() {
+  // Без роутера react-router админка использует адреса вида /admin#/orders
+  return <SloykaAdmin dataProvider={dataProvider} config={config} />;
+}
+```
+
+**Без роутера** — просто отрисуйте `<SloykaAdmin … />` где нужно: адреса внутри админки будут вида `#/orders`.
+
+## 3. Данные: dataProvider
+
+Админка ничего не знает о вашей базе — она ходит за данными через **dataProvider** ra-core.
+
+| Ваш бэкенд | Что взять |
+|---|---|
+| REST: `GET /orders?sort=…&range=…&filter=…`, ответ с `Content-Range` | `ra-data-simple-rest` |
+| json-server / похожие | `ra-data-json-server` |
+| Supabase, Firebase, Hasura, GraphQL, Strapi, Directus… | готовые провайдеры из [списка react-admin](https://marmelab.com/react-admin/DataProviderList.html) |
+| Своё API | свой объект с методами `getList`, `getOne`, `getMany`, `getManyReference`, `create`, `update`, `updateMany`, `delete`, `deleteMany` |
+
+У каждой записи должно быть поле `id`.
+
+Токен в запросах (пример для simple-rest):
+
+```ts
+import { fetchUtils } from "ra-core";
+import simpleRestProvider from "ra-data-simple-rest";
+
+const httpClient = (url: string, options: fetchUtils.Options = {}) => {
+  const headers = new Headers(options.headers ?? { Accept: "application/json" });
+  const token = localStorage.getItem("token");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetchUtils.fetchJson(url, { ...options, headers });
+};
+
+export const dataProvider = simpleRestProvider("/api", httpClient);
+```
+
+## 4. Настройки: config
+
+```ts
+import { defineConfig } from "sloyka-admin";
+
+export const config = defineConfig({
+  brand: { mark: "М", name: "МОЙ МАГАЗИН" },  // шапка, вход, подвал
+  title: "Панель администрирования",          // подпись в шапке
+  readOnly: false,                            // только просмотр для всех разделов
+  resources: {                                // порядок ключей = порядок в меню
     orders: {
-      label: "Заказы",                           // название в меню
-      icon: "journal",                           // иконка Sloyka
-      fields: { client_id: "Клиент", amount: "Сумма" },   // подписи полей
-      listFields: ["id", "created_at", "client_id", "amount", "status"],   // колонки списка
-      recordRepresentation: (r) => `Заказ №${r.id}`,      // как называть запись
+      label: "Заказы",
+      icon: "journal",                        // иконки Sloyka: users, layers, grid…
+      fields: {
+        customer_id: "Клиент",                // только подпись
+        status: { label: "Статус", choices: ["new", "paid", "cancelled"] },
+        total: { label: "Сумма", type: "number", required: true },
+        comment: { label: "Комментарий", type: "text", maxLength: 500 },
+      },
+      listFields: ["id", "date", "customer_id", "total", "status"],
+      recordRepresentation: (r) => `Заказ №${r.id}`,
     },
-    audit: { hidden: true },                     // скрыть из меню
+    customers: { label: "Клиенты", icon: "users", recordRepresentation: "email" },
+    logs: { hidden: true, readOnly: true },
   },
-};
+});
 ```
 
-Всё необязательно: без настроек имена берутся из базы (`client_id` → «Client id»), а в списке — первые 6 полей.
+### Поля
 
-Иконки: `users`, `user`, `journal`, `layers`, `grid`, `map`, `bell`, `server`, `camera`, `phone`, `chat`, `shield` и другие — полный список в Storybook Sloyka («Основа/Иконки»).
+Без настроек поля и типы угадываются по последним 25 записям раздела:
 
----
+| Значение в данных | Тип | В форме |
+|---|---|---|
+| `true` / `false` | boolean | переключатель |
+| целое / дробное число | integer / number | поле числа |
+| `"2026-03-01"` | date | выбор даты |
+| `"2026-03-01T10:00"` | datetime | текст с подсказкой |
+| строка длиннее 120 символов или с переносами | text | многострочное поле |
+| объект или массив | json | только просмотр |
+| `customer_id`, и есть раздел `customers` | связь | выпадающий список записей `customers` |
 
-## 7. Свои экраны для важных таблиц
+Для пустого раздела (записей ещё нет) перечислите поля в `fields` — иначе форма создания будет пустой.
 
-Автоматические экраны подходят для большинства таблиц. Для главной таблицы можно сделать свой экран — с графиками, карточками, особыми фильтрами.
+Описание поля: `label`, `type`, `required`, `readOnly`, `maxLength`, `choices` (варианты → выпадающий список), `reference` (раздел для связи).
 
-Пример готовых экранов — магазин в [`src/resources/`](../src/resources/) (используется в демо-режиме). Подключить свой экран:
+## 5. Главная страница: config.dashboard
+
+Без `dashboard` на главной — карточки разделов с количеством записей. Виджеты:
 
 ```ts
-// src/admin.config.ts
-import { OrderList, OrderEdit, OrderCreate } from "./resources/orders";
+dashboard: [
+  { type: "alert", table: "products", title: "Заканчиваются товары: {count}",
+    filter: { "stock<": 5 }, show: "name", detail: "stock", detailUnit: " шт." },
+  { type: "total", table: "orders", title: "Заказов" },
+  { type: "total", table: "orders", title: "Выручка", value: "total", unit: " ₽",
+    filter: { "status!": "cancelled" } },
+  { type: "total", table: "orders", title: "Средний чек", value: "total", show: "avg" },
+  { type: "by-month", table: "orders", title: "Выручка по месяцам", date: "date", value: "total" },
+  { type: "breakdown", table: "orders", title: "По статусам", field: "status",
+    labels: { paid: "Оплачен" }, tones: { cancelled: "crit" } },
+  { type: "latest", table: "orders", title: "Последние заказы", sort: "date" },
+],
+```
 
-export const adminConfig: AdminConfig = {
-  // …
-  customScreens: {
-    orders: { list: OrderList, edit: OrderEdit, create: OrderCreate },
-  },
+Условия `filter`: `"поле"` — равно (или одно из массива), `"поле!"` — не равно, `"поле<"`, `"поле<="`, `"поле>"`, `"поле>="`.
+
+Числа считаются **в браузере** по последним `statsLimit` записям раздела (по умолчанию 1000). Если записей больше, на графике будет пометка «по последним записям». Для больших таблиц сделайте свою главную (`dashboard={MyDashboard}`) и берите итоги со своего API.
+
+## 6. Вход: authProvider
+
+Без `authProvider` админка открывается без логина — защитите адрес сами (например, админка видна только вошедшим в ваш сайт). С `authProvider` появляется страница входа Sloyka и кнопка выхода:
+
+```ts
+const authProvider: AuthProvider = {
+  login: async ({ username, password }) => { /* POST /api/login, сохранить токен */ },
+  logout: async () => { localStorage.removeItem("token"); },
+  checkAuth: async () => { if (!localStorage.getItem("token")) throw new Error(); },
+  checkError: async (e) => { if (e?.status === 401) throw e; },
+  getIdentity: async () => ({ id: 1, fullName: "Анна" }),
 };
 ```
 
-Правила для своих экранов — только компоненты Sloyka (подробно — [AGENTS.md](../AGENTS.md)). Проверка: `npm run check`.
+## 7. Свои экраны
 
----
+Для важных разделов — свои экраны вместо автоматических:
 
-## 8. Другой бэкенд вместо нашего сервера
-
-Если у вас уже есть свой API или облачная база, наш сервер не обязателен. Админка общается с данными через **dataProvider** — «переводчик» с 9 методами (`getList`, `getOne`, `getMany`, `getManyReference`, `create`, `update`, `updateMany`, `delete`, `deleteMany`).
-
-| Что у вас | Что поставить | Что поменять |
-|---|---|---|
-| REST по протоколу simple-rest | ничего | только `VITE_API_URL` |
-| Другой REST (Django, Laravel, NestJS…) | готовый провайдер из [списка react-admin](https://marmelab.com/react-admin/DataProviderList.html) | `src/dataProvider.ts` |
-| Supabase | `ra-supabase` | `src/dataProvider.ts`, `src/authProvider.ts` |
-| Firebase | `react-admin-firebase` | то же |
-| GraphQL | `ra-data-graphql-simple` | то же |
-| Что-то своё | написать провайдер из 9 функций | `src/dataProvider.ts` |
-
-Протокол, который ждёт админка от сервера по умолчанию (simple-rest):
-
-```
-GET    /orders?sort=["date","DESC"]&range=[0,9]&filter={"status":"paid"}
-       → JSON-массив записей + заголовок Content-Range: orders 0-9/80
-GET    /orders/1005           → запись
-POST   /orders                → созданная запись (с id)
-PUT    /orders/1005           → обновлённая запись
-DELETE /orders/1005           → удалённая запись
+```ts
+resources: {
+  orders: { label: "Заказы", list: OrderList, edit: OrderEdit, create: OrderCreate },
+}
 ```
 
-У каждой записи должно быть поле `id`. CORS должен разрешать заголовки `Authorization`, `Range` и открывать `Content-Range`.
+Свои экраны собираются из компонентов Sloyka и хуков ra-core. Готовые детали из `sloyka-admin`: поля форм (`TextInput`, `NumberInput`, `SelectInput`, `DateInput`, `SwitchInput`, `TextareaInput`, `ReferenceSelectInput`), `RouterLink`, `ListPagination`, `useSearchFilter`, `useSelectFilter`, `useSortSelect`, а также автоматические `GenericList`, `GenericEdit`, `FieldValue` — как основа. Пример — `playground/src/resources/`.
 
-> Автоматические экраны (раздел 4) работают только с нашим сервером: им нужен адрес `/meta` со структурой базы. Со сторонним бэкендом используйте свои экраны (раздел 7).
+Ссылки внутри админки пишутся от её корня: `href="/orders"` через `linkAs={RouterLink}` — `basename` подставится сам.
 
----
+## 8. Частые проблемы
 
-## 9. Выкладка на сервер
-
-**Админка** — статические файлы:
-
-```bash
-npm run build      # проверка Sloyka + типы + сборка в dist/
-```
-
-Папку `dist/` раздаёт любой веб-сервер (nginx, Caddy) или хостинг статики. `VITE_API_URL` задаётся **при сборке**.
-
-**Сервер API:**
-
-```bash
-cd server
-uv sync --extra postgres --no-dev
-HOST=0.0.0.0 PORT=8000 uv run python -m app
-```
-
-Обязательно в продакшене:
-- HTTPS (через nginx/Caddy перед сервером);
-- `DOCS_ENABLED=false`;
-- `CORS_ORIGINS=https://admin.ваш-домен.ru` — только адрес админки;
-- сервер под отдельным пользователем системы, не root;
-- `.env` с паролем базы — только на сервере, не в git.
-
----
-
-## 10. Частые проблемы
-
-| Что видно | Причина и решение |
+| Что видно | Причина |
 |---|---|
-| «Нет связи с базой» на «Обзоре» | Сервер не запущен или `VITE_API_URL` указывает не туда. Проверьте http://localhost:8000/health |
-| Таблицы нет в меню | Нет первичного ключа, составной ключ или таблица не в `TABLES`. Причина — на «Обзоре» в блоке «Не показаны» |
-| В консоли браузера `blocked by CORS policy` | Адрес админки не указан в `CORS_ORIGINS` в `server/.env` |
-| Списки пустые, «ошибка» в карточках | Смотрите журнал сервера: там текст ошибки базы |
-| «Неверный логин или пароль», хотя пароль верный | Создайте сотрудника заново через `create_user`. При вводе через PowerShell-конвейер команда сама убирает невидимый символ BOM |
-| Изменения не сохраняются, «только чтение» | В `server/.env` стоит `READ_ONLY=true` |
-| `npm` не запускается в PowerShell | Используйте `npm.cmd` или `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
-| После правки `.env` ничего не изменилось | Перезапустите `npm run dev` и сервер: переменные читаются при старте |
+| Пустая страница, ошибка «useNavigate() may be used only in the context of a <Router>» | маршрут без `/*`: нужен `path="/admin/*"` |
+| Ссылки ведут на `/orders` вместо `/admin/orders` | не указан `basename="/admin"` |
+| Нет стилей | не подключён `sloyka/styles.css` |
+| Две копии React / ra-core, ошибки хуков | версии в проекте не совпадают с `peerDependencies` — выполните `npm ls ra-core react` |
+| Поле показано не тем типом | уточните `type` в `config.resources.<раздел>.fields` |
+| Форма создания пустая | в разделе нет записей — перечислите поля в `fields` |

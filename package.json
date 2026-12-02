@@ -1,45 +1,30 @@
 {
-  "name": "sloyka-db-admin",
-  "version": "1.0.0",
-  "description": "Админка к вашей базе данных (PostgreSQL, MySQL, SQLite) на компонентах Sloyka: экраны строятся по структуре базы",
-  "private": true,
+  "name": "sloyka-admin",
+  "version": "2.0.0",
+  "description": "Админка на компонентах Sloyka одним React-компонентом: вставляется в готовый проект, данные — через dataProvider ra-core",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Grip2287/sloyka-db-admin.git"
+    "url": "git+https://github.com/Grip2287/sloyka-admin.git"
   },
   "engines": {
     "node": ">=20.19"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "sloyka-check src && tsc --noEmit -p tsconfig.app.json && vite build",
+    "dev": "vite --config playground/vite.config.ts",
+    "build": "sloyka-check src && tsc --noEmit -p tsconfig.app.json && vite build && tsc -p tsconfig.build.json",
+    "build:playground": "vite build --config playground/vite.config.ts",
     "check": "sloyka-check src",
-    "preview": "vite preview",
     "type-check": "tsc --noEmit -p tsconfig.app.json",
-    "lint": "eslint ./src",
-    "format": "prettier --write ./src",
+    "lint": "eslint ./src ./playground/src",
+    "format": "prettier --write ./src ./playground/src",
     "test": "vitest run --passWithNoTests",
-    "server:setup": "uv --directory server sync",
-    "server": "uv --directory server run python -m app",
-    "server:user": "uv --directory server run python -m app.create_user",
-    "server:demo-db": "uv --directory server run python -m app.demo_db",
-    "server:test": "uv --directory server run pytest -q",
-    "server:lint": "uv --directory server run ruff check ."
-  },
-  "dependencies": {
-    "ra-core": "^5.15.7",
-    "ra-data-fakerest": "^5.15.0",
-    "ra-data-simple-rest": "^5.15.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-router": "^7.1.3",
-    "react-router-dom": "^7.1.3",
-    "sloyka": "^3.0.0"
+    "prepublishOnly": "npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^9.23.0",
+    "@tanstack/react-query": "^5.83.0",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^20.10.7",
@@ -54,9 +39,49 @@
     "globals": "^16.0.0",
     "jsdom": "^24.1.1",
     "prettier": "^3.3.3",
+    "ra-core": "^5.15.7",
+    "ra-data-fakerest": "^5.15.0",
+    "ra-data-simple-rest": "^5.15.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router": "^7.1.3",
+    "react-router-dom": "^7.1.3",
+    "sloyka": "^3.0.0",
     "typescript": "^5.1.6",
     "typescript-eslint": "^8.28.0",
     "vite": "^8.1.5",
     "vitest": "^4.1.10"
+  },
+  "keywords": [
+    "react",
+    "admin",
+    "react-admin",
+    "ra-core",
+    "sloyka",
+    "dashboard",
+    "crud"
+  ],
+  "files": [
+    "dist",
+    "docs/USER_GUIDE.md"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.83.0",
+    "ra-core": "^5.15.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "react-router": "^6.28.1 || ^7.1.1",
+    "react-router-dom": "^6.28.1 || ^7.1.1",
+    "sloyka": "^3.0.0"
   }
 }

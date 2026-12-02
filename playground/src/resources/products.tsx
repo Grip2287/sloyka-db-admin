@@ -1,4 +1,4 @@
-// src/resources/products.tsx — раздел «Товары»: список, правка, создание.
+// playground/src/resources/products.tsx — раздел «Товары»: список, правка, создание.
 import { useState } from "react";
 import {
   ListBase,
@@ -39,11 +39,11 @@ import {
   useSearchFilter,
   useSelectFilter,
   useSortSelect,
-  money,
-  filterOptions,
-  CATEGORIES,
-} from "../ui/shared";
-import { TextInput, NumberInput, SelectInput } from "../inputs";
+  TextInput,
+  NumberInput,
+  SelectInput,
+} from "sloyka-admin";
+import { money, filterOptions, CATEGORIES } from "../shop";
 
 // Остаток на складе: 0 — нет, меньше 10 — мало, иначе — в наличии.
 export const StockStatus = ({ stock }: { stock: number }) =>
