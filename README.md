@@ -1,108 +1,101 @@
-# sloyka-db-admin
+# sloyka-admin
 
-**Админка к вашей базе данных за 5 минут.** Подключаете PostgreSQL, MySQL или SQLite — и получаете готовую панель управления: меню, таблицы с поиском и фильтрами, формы правки, удаление с подтверждением, вход для сотрудников. Экраны строятся **автоматически по структуре базы**, интерфейс собран на компонентах [Sloyka](https://github.com/Grip2287/sloyka-ui).
+**Админка для вашего React-проекта одним компонентом.** Ставите пакет, добавляете маршрут `/admin` — и получаете меню, таблицы с поиском и фильтрами, формы правки, удаление с подтверждением, главную с графиками. Логика — [ra-core](https://marmelab.com/react-admin/) (ядро react-admin без Material UI), внешний вид — [Sloyka](https://github.com/Grip2287/sloyka-ui). Подключается так же, как сама Sloyka: `npm install` и `import`.
 
 ![Обзор](docs/images/dashboard.jpg)
 
-## Для чего
+## Установка
 
-- **Сотрудникам нужен доступ к данным**, а писать админку с нуля долго. Заказы, клиенты, товары, заявки, справочники — смотреть, искать, править.
-- **Есть рабочая база**, но работать с ней через pgAdmin или DBeaver неудобно и опасно для нетехнических сотрудников.
-- **Нужна единая внешность** со всеми панелями на Sloyka: светлая и тёмная тема, адаптив под телефон и планшет.
+```bash
+npm install sloyka-admin sloyka ra-core @tanstack/react-query react-router-dom
+```
+
+## Подключение
+
+```tsx
+import "sloyka/styles.css";
+import { Route } from "react-router-dom";
+import simpleRestProvider from "ra-data-simple-rest";
+import { SloykaAdmin, defineConfig } from "sloyka-admin";
+
+const config = defineConfig({
+  brand: { mark: "М", name: "МОЙ МАГАЗИН" },
+  resources: {
+    orders: { label: "Заказы", icon: "journal" },
+    customers: { label: "Клиенты", icon: "users" },
+    products: { label: "Товары", icon: "layers", fields: { price: "Цена" } },
+  },
+});
+
+// где-то среди маршрутов вашего проекта
+<Route
+  path="/admin/*"
+  element={
+    <SloykaAdmin
+      basename="/admin"
+      dataProvider={simpleRestProvider("/api")}
+      config={config}
+    />
+  }
+/>;
+```
+
+Готово: `http://ваш-сайт/admin`. Если в проекте нет react-router, просто отрисуйте `<SloykaAdmin … />`: админка заведёт свой роутер с адресами вида `#/orders`.
+
+## Откуда данные
+
+Через любой **dataProvider** ra-core: [ra-data-simple-rest](https://github.com/marmelab/react-admin/tree/master/packages/ra-data-simple-rest), json-server, Supabase, Firebase, GraphQL или свой (объект с методами `getList`, `getOne`, `getMany`, `create`, `update`, `delete` и др.). Список готовых — [в документации react-admin](https://marmelab.com/react-admin/DataProviderList.html).
+
+Поля и их типы админка **угадывает по самим записям**: числа, даты, да/нет, длинный текст, связи `customer_id` → раздел `customers`. Что угадано не так — уточните в `config.resources.<раздел>.fields`.
 
 ## Возможности
 
 | | |
 |---|---|
-| 🔌 **Любая SQL-база** | PostgreSQL, MySQL/MariaDB, SQLite — одной строкой `DATABASE_URL` |
-| 🪄 **Экраны сами** | Меню, колонки, поля форм, выпадающие списки для связей — по структуре базы |
-| 🔍 **Работа со списками** | Поиск (в том числе по-русски без учёта регистра), фильтры, сортировка, постраничный вывод, всё сохраняется в адресе |
-| ✏️ **Правка** | Формы с проверкой обязательных полей, длины, типов; удаление с подтверждением |
-| 🔗 **Связи** | Внешние ключи показываются именами («Анна Петрова», а не `customer_id = 7`) и выбираются из списка |
-| 🛡️ **Безопасно для рабочей базы** | Режим «только чтение», явный список таблиц, скрытые и защищённые поля; структуру базы сервер не меняет |
-| 👤 **Вход сотрудников** | Пароли в виде хэша, токены с истечением, защита от перебора; сотрудники хранятся отдельно от рабочей базы |
-| 🎨 **Sloyka** | Светлая и тёмная тема, адаптив, единый вид; проверка `sloyka-check` при сборке |
-| ⚙️ **Настройка без кода** | Подписи, иконки, порядок разделов, колонки — в одном файле `src/admin.config.ts` |
-| 🧩 **Свои экраны** | Для важных таблиц — свои экраны с графиками; пример — демо-магазин в `src/resources/` |
-| 🤖 **Готово для ИИ-агентов** | Инструкции для Claude Code, Codex, Cursor, Copilot, Gemini — в `AGENTS.md` |
+| 🧩 **Один компонент** | `<SloykaAdmin>` встаёт в маршрут вашего проекта, ничего отдельно запускать не нужно |
+| 🪄 **Экраны сами** | Меню, колонки, поля форм, выпадающие списки для связей — по данным и настройкам |
+| 🔍 **Списки** | Поиск, фильтры, сортировка, постраничный вывод, всё в адресе страницы |
+| ✏️ **Правка** | Проверка обязательных полей и длины; удаление с подтверждением |
+| 📊 **Главная** | Показатели, графики по месяцам, диаграммы, предупреждения, последние записи — в `config.dashboard` |
+| 🛡️ **Только чтение** | `readOnly` для всей админки или отдельного раздела |
+| 👤 **Вход** | Любой `authProvider` ra-core; без него админка открывается без логина |
+| 🎨 **Sloyka** | Светлая и тёмная тема, адаптив, единый вид; `sloyka-check` при сборке |
+| 🛠️ **Свои экраны** | Для важных разделов — `list`, `edit`, `create`, `show` в настройках раздела |
 
 ![Автоматический список](docs/images/list.jpg)
 
-## Быстрый старт
+## Свойства `<SloykaAdmin>`
 
-Нужны [Node.js 20.19+](https://nodejs.org) и, для своей базы, [uv](https://docs.astral.sh/uv/).
+| Свойство | Что это |
+|---|---|
+| `dataProvider` | **обязательно.** Откуда брать данные |
+| `config` | **обязательно.** Разделы, подписи, главная — см. [руководство](docs/USER_GUIDE.md) |
+| `authProvider` | вход сотрудников; без него — без логина |
+| `basename` | путь админки в вашем роутере, например `"/admin"` |
+| `dashboard` | своя главная страница вместо виджетов |
+| `i18nProvider` | тексты ядра; по умолчанию русский |
+| `withProviders` | `false`, если `ThemeProvider` и `ToastProvider` Sloyka уже есть в проекте |
+| `children` | дополнительные `<Resource>` и `<CustomRoutes>` ra-core |
 
-```bash
-# новый проект из шаблона
-npx degit Grip2287/sloyka-db-admin my-admin      # или: pnpm dlx degit Grip2287/sloyka-db-admin my-admin
-cd my-admin
-npm install                                      # или: pnpm install
-
-# посмотреть демо (данные в браузере, сервер не нужен)
-npm run dev                                      # или: pnpm dev
-```
-
-Откройте http://localhost:5173 (демо-логины — в `src/users.json`).
-
-### Подключить свою базу
+## Разработка библиотеки
 
 ```bash
-cd server
-cp .env.example .env              # впишите DATABASE_URL, TABLES, READ_ONLY=true
-uv sync --extra postgres          # или --extra mysql; для SQLite без extra
-uv run python -m app.create_user admin "Ваше Имя"
-uv run python -m app              # API на http://localhost:8000
+npm install
+npm run dev      # демо-проект playground/: сайт «Мой магазин» с админкой на /admin (логин janedoe / password)
+npm run build    # sloyka-check + типы + сборка dist/
 ```
 
-В корне проекта создайте `.env` с `VITE_API_URL=http://localhost:8000` и перезапустите `npm run dev`.
-
-Подробно, с настройкой безопасности и частыми проблемами — **[руководство пользователя](docs/USER_GUIDE.md)**.
-
-## Как это устроено
-
 ```
-┌─────────────── браузер ───────────────┐      ┌──────── server/ ────────┐      ┌──────────┐
-│  Sloyka (вид)  +  ra-core (логика)     │ HTTP │ FastAPI + SQLAlchemy    │ SQL  │ ваша     │
-│  экраны строятся по GET /meta          │ ───► │ читает структуру базы,  │ ───► │ база     │
-│  dataProvider → REST, authProvider     │ ◄─── │ CRUD, вход сотрудников  │ ◄─── │          │
-└────────────────────────────────────────┘ JSON └─────────────────────────┘      └──────────┘
+src/                 библиотека
+  SloykaAdmin.tsx    компонент целиком
+  config.ts          типы настроек (AdminConfig)
+  schema.ts          поля раздела: из настроек + угаданные по записям
+  stats.ts           подсчёт виджетов главной
+  generic/           автоматические экраны: список, форма, главная
+  layout/            каркас (шапка, меню, подвал) и вход
+  inputs.tsx         поля форм для своих экранов
+playground/          пример «готового проекта» с подключённой админкой и своими экранами
 ```
-
-- **Интерфейс:** React 19, TypeScript, Vite, [ra-core](https://marmelab.com/react-admin/) (ядро react-admin без Material UI), [Sloyka](https://github.com/Grip2287/sloyka-ui).
-- **Сервер:** Python 3.12+, FastAPI, SQLAlchemy 2, uv.
-- **Без сервера:** админку можно подключить к любому своему API через dataProvider — см. [раздел 8 руководства](docs/USER_GUIDE.md#8-другой-бэкенд-вместо-нашего-сервера).
-
-## Команды
-
-| Что | npm | pnpm |
-|---|---|---|
-| Разработка | `npm run dev` | `pnpm dev` |
-| Сборка (проверка Sloyka + типы + сборка) | `npm run build` | `pnpm build` |
-| Проверка правил Sloyka | `npm run check` | `pnpm check` |
-| Зависимости сервера | `npm run server:setup` | `pnpm server:setup` |
-| Запуск сервера | `npm run server` | `pnpm server` |
-| Сотрудник для входа | `npm run server:user -- anna "Анна"` | `pnpm server:user anna "Анна"` |
-| Демо-база магазина (только пустая база!) | `npm run server:demo-db` | `pnpm server:demo-db` |
-| Тесты сервера | `npm run server:test` | `pnpm server:test` |
-
-## Структура
-
-```
-src/
-  admin.config.ts   настройки под вашу базу: подписи, иконки, порядок, свои экраны
-  generic/          автоматические экраны (список, форма, обзор)
-  resources/        пример своих экранов: демо-магазин
-  layout/           каркас (шапка, меню, подвал) и вход
-server/
-  app/              API: структура базы, CRUD, вход
-  tests/            тесты на «чужой» структуре базы
-docs/USER_GUIDE.md  руководство пользователя
-AGENTS.md           инструкция для ИИ-агентов
-```
-
-## Обновления Sloyka
-
-Sloyka подключена диапазоном версий, поэтому `npm install` берёт свежие исправления и новые компоненты в пределах мажорной версии. Новые версии, в том числе мажорные, приходят в репозиторий автоматическими pull request'ами от Dependabot; CI проверяет каждый (`sloyka-check`, типы, сборка, тесты сервера) перед слиянием.
 
 ## Лицензия
 

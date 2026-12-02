@@ -1,4 +1,4 @@
-// src/resources/customers.tsx — раздел «Клиенты»: список, карточка, правка, создание.
+// playground/src/resources/customers.tsx — раздел «Клиенты»: список, карточка, правка, создание.
 import { useState } from "react";
 import {
   ListBase,
@@ -45,13 +45,12 @@ import {
   useSearchFilter,
   useSelectFilter,
   useSortSelect,
-  money,
-  date,
-  orderStatus,
-  filterOptions,
-  CITIES,
-} from "../ui/shared";
-import { TextInput, SelectInput, SwitchInput, DateInput } from "../inputs";
+  TextInput,
+  SelectInput,
+  SwitchInput,
+  DateInput,
+} from "sloyka-admin";
+import { money, date, orderStatus, filterOptions, CITIES } from "../shop";
 
 const fullName = (r?: Record<string, unknown>) =>
   r ? `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() : "";

@@ -1,4 +1,4 @@
-// src/generic/GenericForm.tsx — правка и создание записи любой таблицы.
+// src/generic/GenericForm.tsx — правка и создание записи любого раздела.
 import { useState } from "react";
 import {
   EditBase,
@@ -25,12 +25,7 @@ import {
   Banner,
   useToast,
 } from "sloyka";
-import {
-  getMeta,
-  getResourceMeta,
-  tableLabel,
-  type ResourceMeta,
-} from "../meta";
+import { useLabels, useResourceSchema, type ResourceMeta } from "../schema";
 import { RouterLink } from "../ui/shared";
 import { FieldInput } from "./fields";
 
@@ -48,16 +43,15 @@ const FormView = ({
   const redirect = useRedirect();
   const toast = useToast();
   const represent = useGetRecordRepresentation(r.name);
-  const readOnly = Boolean(getMeta()?.readOnly);
+  const readOnly = r.readOnly;
+  const { tableLabel } = useLabels();
 
   const section = tableLabel(r.name);
   const title =
     mode === "edit" && record ? String(represent(record)) : "Новая запись";
-  const pk = r.fields.find((f) => f.name === r.primaryKey);
-  // Ключ, который ставит база (автонумерация, DEFAULT), при создании не показываем.
-  // Ключ без значения по умолчанию сервер помечает обязательным — его вводит человек.
+  // id при создании ставит бэкенд — не показываем, если его не сделали обязательным в настройках.
   const fields = r.fields.filter(
-    (f) => !(mode === "create" && f === pk && (f.readOnly || !f.required)),
+    (f) => !(mode === "create" && f.name === "id" && !f.required),
   );
 
   const remove = () =>
@@ -86,7 +80,7 @@ const FormView = ({
         <Banner
           tone="warn"
           icon="info"
-          title="Режим «только чтение»: изменения выключены на сервере"
+          title="Режим «только чтение»: изменения выключены"
         />
       )}
 
@@ -139,14 +133,14 @@ const FormView = ({
           confirmLabel="Удалить"
           onConfirm={remove}
         >
-          Запись удалится из рабочей базы. Отменить это нельзя.
+          Запись удалится насовсем. Отменить это нельзя.
         </Confirm>
       )}
     </Stack>
   );
 };
 
-const useResource = () => getResourceMeta(useResourceContext() ?? "");
+const useResource = () => useResourceSchema(useResourceContext() ?? "");
 
 const EditPage = ({ r }: { r: ResourceMeta }) => {
   const { isPending } = useEditContext();
@@ -158,8 +152,9 @@ const EditPage = ({ r }: { r: ResourceMeta }) => {
 };
 
 export const GenericEdit = () => {
-  const r = useResource();
-  if (!r) return <Empty icon="alert" title="Таблица не найдена" />;
+  const { schema: r, isPending } = useResource();
+  if (isPending) return <Skeleton variant="card" />;
+  if (!r) return <Empty icon="alert" title="Раздел не найден" />;
   return (
     <EditBase mutationMode="pessimistic" redirect="list">
       <EditPage r={r} />
@@ -168,8 +163,9 @@ export const GenericEdit = () => {
 };
 
 export const GenericCreate = () => {
-  const r = useResource();
-  if (!r) return <Empty icon="alert" title="Таблица не найдена" />;
+  const { schema: r, isPending } = useResource();
+  if (isPending) return <Skeleton variant="card" />;
+  if (!r) return <Empty icon="alert" title="Раздел не найден" />;
   return (
     <CreateBase redirect="list">
       <FormView r={r} mode="create" />

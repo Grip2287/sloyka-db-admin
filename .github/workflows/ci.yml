@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   admin:
-    name: Админка (npm)
+    name: Библиотека (npm)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,10 +21,11 @@ jobs:
       - run: npm ci
       - run: npm run check        # правила Sloyka
       - run: npm run lint
-      - run: npm run build        # sloyka-check + типы + сборка
+      - run: npm run build        # sloyka-check + типы + сборка dist/
+      - run: npm run build:playground
 
   admin-pnpm:
-    name: Админка (pnpm)
+    name: Библиотека (pnpm)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,17 +38,3 @@ jobs:
       # lock-файла pnpm в репозитории нет (основной — package-lock.json)
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm build
-
-  server:
-    name: Сервер (Python)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync --extra postgres
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pytest -q

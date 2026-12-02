@@ -3,7 +3,7 @@
 Все правила и порядок работы для этого проекта — в [AGENTS.md](AGENTS.md). Прочитай его перед любой правкой.
 
 Коротко:
+- Это npm-библиотека `sloyka-admin`: админка одним компонентом `<SloykaAdmin dataProvider config />`, которую ставят в готовый React-проект (маршрут `/admin/*`). Своего сервера нет — данные через `dataProvider` ra-core.
 - Интерфейс — **только компоненты Sloyka**; проверка `npm run check` (0 нарушений).
-- Пользователь просит установить или подключить базу → сначала спроси вариант: (1) своя база через наш сервер `server/` (PostgreSQL, MySQL, SQLite, экраны строятся сами), (2) любая база или бэкенд через `dataProvider`, (3) демо. Дальше по [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
-- Рабочая база пользователя: сначала `READ_ONLY=true`, явный `TABLES`, никаких `demo_db`/`DROP`/`ALTER`. Пароли от базы пользователь вписывает в `server/.env` сам — не проси их в чат.
-- Перед сдачей: `npm run build`, `npm run server:test`, проверка в браузере.
+- Подключение к проекту пользователя — по [docs/USER_GUIDE.md](docs/USER_GUIDE.md): маршрут + `basename`, `sloyka/styles.css`, подходящий `dataProvider`, `config.resources`.
+- Перед сдачей: `npm run build`, проверка в браузере через `npm run dev` (playground, админка на /admin).

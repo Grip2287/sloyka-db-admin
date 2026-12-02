@@ -1,5 +1,5 @@
 // src/generic/fields.tsx — как показать значение поля и какое поле формы для него взять.
-// Тип поля приходит с сервера (/meta): string, integer, date, boolean, ссылка на таблицу…
+// Тип поля — из настроек или угадан по данным: string, integer, date, boolean, ссылка на раздел…
 import {
   required as requiredV,
   maxLength,
@@ -8,8 +8,7 @@ import {
   useGetRecordRepresentation,
 } from "ra-core";
 import { Tag, Text } from "sloyka";
-import type { FieldMeta, ResourceMeta } from "../meta";
-import { fieldLabel } from "../meta";
+import { useLabels, type FieldMeta, type ResourceMeta } from "../schema";
 import {
   TextInput,
   NumberInput,
@@ -76,7 +75,6 @@ export const FieldValue = ({
     case "enum":
       return <Tag>{String(value)}</Tag>;
     case "json":
-    case "other":
       return <>{JSON.stringify(value).slice(0, 80)}</>;
     default: {
       const s = String(value);
@@ -109,8 +107,9 @@ export const FieldInput = ({
   mode: "edit" | "create";
   readOnly: boolean;
 }) => {
+  const { fieldLabel } = useLabels();
   const label = fieldLabel(resource.name, field.name);
-  const isPk = field.name === resource.primaryKey;
+  const isPk = field.name === "id";
   // Ключ меняется только при создании, и только если его не ставит база
   const disabled = readOnly || field.readOnly || (isPk && mode === "edit");
   const common = {
@@ -152,7 +151,6 @@ export const FieldInput = ({
         />
       );
     case "json":
-    case "other":
       return <TextInput {...common} disabled />;
     default:
       return (

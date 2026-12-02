@@ -5,59 +5,42 @@
 
 ## Что это за проект
 
-**sloyka-db-admin** — админка к базе данных пользователя. Интерфейс собран на библиотеке компонентов **Sloyka**, логика — на **ra-core** (ядро react-admin без Material UI), данные идут через сервер **FastAPI** из папки `server/`, который читает структуру любой базы (PostgreSQL, MySQL/MariaDB, SQLite) и отдаёт её по REST.
+**sloyka-admin** — npm-библиотека: админка одним React-компонентом `<SloykaAdmin>`. Пользователь ставит пакет в **свой готовый проект** и добавляет маршрут `/admin/*` — как подключают саму Sloyka. Логика — **ra-core** (ядро react-admin без Material UI), внешний вид — **Sloyka**. Своего сервера нет: данные приходят через `dataProvider` ra-core, который выбирает пользователь.
 
 ```
-src/                    админка (React + TypeScript + Vite)
-  App.tsx               режимы: демо (свои экраны магазина) или сервер (экраны по структуре базы)
-  admin.config.ts       ← настройки под базу пользователя: подписи, иконки, порядок, свои экраны
-  config.ts             VITE_API_URL → режим сервера; пусто → демо
-  dataProvider.ts       ra-data-simple-rest (сервер) или ra-data-fakerest (демо)
-  authProvider.ts       вход через /auth/login (сервер) или src/users.json (демо)
-  meta.ts               загрузка структуры базы (GET /meta), подписи полей
-  generic/              автоматические экраны: список, форма, обзор
-  resources/            свои экраны демо-магазина (пример ручных экранов)
-  inputs.tsx            поля форм: useInput из ra-core + компоненты Sloyka
-  ui/shared.tsx         общие части: уведомления, пагинация, фильтры, форматирование
-  layout/               каркас (Shell, Topbar, Nav, Footer) и страница входа
-  i18n.ts               русские тексты ядра ra-core
-server/                 API на FastAPI + SQLAlchemy (Python 3.12+, uv)
-  app/catalog.py        чтение структуры базы, типы полей, приведение значений
-  app/crud.py           список/запись/создание/правка/удаление по протоколу simple-rest
-  app/auth.py           вход, токены, защита от перебора
-  app/main.py           маршруты: /auth/*, /meta, /health, /{таблица}
-  app/create_user.py    создание сотрудника
-  app/demo_db.py        демо-база магазина (только для пустой базы!)
-  tests/                pytest на «чужой» структуре базы
-docs/USER_GUIDE.md      руководство пользователя — источник правды по установке
+src/                      библиотека (собирается в dist/, наружу — src/index.ts)
+  SloykaAdmin.tsx         компонент: CoreAdmin + разделы из config + провайдеры Sloyka
+  config.ts               типы настроек AdminConfig, defineConfig, контекст настроек
+  schema.ts               поля раздела: из config.fields + угаданные по 25 последним записям
+  stats.ts                подсчёт виджетов главной в браузере (до statsLimit записей)
+  generic/                автоматические экраны: список, форма, главная с виджетами
+  layout/                 каркас (Shell, Topbar, Nav, Footer) и страница входа
+  inputs.tsx              поля форм: useInput из ra-core + компоненты Sloyka
+  ui/shared.tsx           ссылки с basename, уведомления, пагинация, фильтры
+  i18n.ts                 русские тексты ядра ra-core
+playground/               «готовый проект пользователя»: свой сайт + админка на /admin
+  src/admin.tsx           пример dataProvider (fakerest), authProvider и config
+  src/resources/          пример своих экранов (заказы, клиенты)
+docs/USER_GUIDE.md        руководство пользователя — источник правды по подключению
 ```
 
-## Сценарий: пользователь просит установить или подключить базу
+`react`, `ra-core`, `sloyka`, `react-router(-dom)`, `@tanstack/react-query` — **peerDependencies**: в сборку библиотеки не вшиваются (см. `external` в `vite.config.ts`).
 
-Не начинай с кода. Сначала **спроси**, как подключать данные, и предложи варианты:
+## Сценарий: пользователь просит подключить админку к своему проекту
 
-1. **Своя база через наш сервер (рекомендуется).** PostgreSQL, MySQL/MariaDB или SQLite. Админка сама строит экраны по структуре базы. Нужно: строка подключения `DATABASE_URL`, список таблиц для показа.
-2. **Любая другая база или готовый бэкенд через dataProvider.** Свой REST API, Supabase, Firebase, GraphQL и т. д. Меняется `src/dataProvider.ts` (и `src/authProvider.ts`), экраны — свои (см. `src/resources/`). Автоматические экраны в этом варианте не работают: им нужен `/meta` нашего сервера.
-3. **Только посмотреть** — демо-режим, `npm run dev` без `VITE_API_URL`.
-
-Дальше по варианту 1 — строго по [docs/USER_GUIDE.md](docs/USER_GUIDE.md), раздел 4:
-
-1. `npm install` (или `pnpm install`) в корне.
-2. `server/.env` из `server/.env.example`. **Строку подключения с паролем пользователь вписывает сам** — не проси прислать пароль в чат и не выводи `.env` в ответах.
-3. Для рабочей базы **сначала `READ_ONLY=true`** и явный список `TABLES`. Предложи `HIDDEN_FIELDS` для хэшей паролей, токенов, персональных данных.
-4. `uv sync --extra postgres` (или `mysql`, или без extra для SQLite).
-5. Сотрудник: `uv run python -m app.create_user <логин> "<Имя>"` — пароль вводит пользователь сам в терминале.
-6. `uv run python -m app`, проверить `/health` и строку `Таблицы в админке: …` в журнале.
-7. `.env` в корне: `VITE_API_URL=http://localhost:8000`, перезапустить `npm run dev`.
-8. Предложить подписи и иконки в `src/admin.config.ts` по реальным именам таблиц и полей.
+1. Посмотри проект пользователя: `package.json` (React, роутер, Next.js), где точка входа и маршруты.
+2. `npm install sloyka-admin sloyka ra-core @tanstack/react-query react-router-dom`.
+3. Спроси, откуда данные (его API, Supabase, Firebase, GraphQL…), и подбери `dataProvider` — [docs/USER_GUIDE.md](docs/USER_GUIDE.md), раздел 3. Ключи и пароли пользователь вписывает в `.env` сам — не проси их в чат.
+4. Добавь маршрут по разделу 2 руководства (`path="/admin/*"` + `basename="/admin"`, Next.js — `app/admin/[[...slug]]/page.tsx`), подключи `sloyka/styles.css`.
+5. Составь `config.resources` по реальным разделам API; для рабочих данных предложи начать с `readOnly: true`.
+6. Нужен вход — `authProvider` (раздел 6). Без него админка открыта всем, кто знает адрес: скажи об этом пользователю.
+7. Запусти проект пользователя и проверь `/admin` в браузере.
 
 ## Жёсткие правила
 
-### Безопасность данных пользователя
-- **Никогда** не запускай `app.demo_db` на рабочей базе. Никогда не выполняй `DROP`, `TRUNCATE`, `DELETE`, `ALTER` в базе пользователя без явной просьбы.
-- Сервер **не должен менять структуру** рабочей базы. Свои таблицы (`sloyka_admin_*`) — только в `AUTH_DATABASE_URL`.
-- `.env`, `server/.env`, файлы `*.db` — **никогда** в git. Пароли и токены — никогда в коде, логах, коммитах и ответах.
-- SQL только через SQLAlchemy (параметризованный). Никаких f-строк с вводом пользователя в запросах.
+### Безопасность
+- Секреты (`.env*`, токены, пароли) — никогда в коде, git и ответах.
+- Не удаляй и не меняй записи в рабочих данных пользователя при проверке без его просьбы.
 
 ### Интерфейс: только Sloyka
 - Экраны собираются **только из компонентов Sloyka** (`import { … } from "sloyka"`).
@@ -70,7 +53,7 @@ docs/USER_GUIDE.md      руководство пользователя — ис
 
 ### ra-core
 - Правка и удаление — `mutationMode="pessimistic"`: кнопки «Отменить» (undo) в этом интерфейсе нет.
-- Ссылки в компонентах Sloyka — через `linkAs={RouterLink}` из `src/ui/shared.tsx` (Sloyka передаёт `href`, react-router ждёт `to`).
+- Ссылки в компонентах Sloyka — через `linkAs={RouterLink}` из `src/ui/shared.tsx` (в playground — из `sloyka-admin`) (Sloyka передаёт `href`, react-router ждёт `to`).
 - Тексты ядра (ошибки, уведомления) — в `src/i18n.ts`, вложенным словарём `ra.validation.*`, `ra.notification.*`.
 
 ## Проверка перед сдачей (обязательно)
@@ -78,24 +61,19 @@ docs/USER_GUIDE.md      руководство пользователя — ис
 ```bash
 npm run check          # sloyka-check: 0 нарушений
 npm run type-check     # TypeScript без ошибок
-npm run build          # проверка + сборка
-npm run server:test    # pytest сервера
-npm run server:lint    # ruff
+npm run lint
+npm run build          # проверка + сборка dist/ и типов
 ```
 
-Изменил экраны — открой админку в браузере и проверь вживую: список, поиск, форма, сохранение, удаление с подтверждением.
+Изменил экраны — `npm run dev` (playground на http://localhost:5173, админка на /admin, вход janedoe / password) и проверь вживую: список, поиск, форма, сохранение, удаление с подтверждением, переходы по меню.
 
 ## Команды
 
 | Что | npm | pnpm |
 |---|---|---|
 | Установка | `npm install` | `pnpm install` |
-| Админка (разработка) | `npm run dev` | `pnpm dev` |
-| Сборка | `npm run build` | `pnpm build` |
+| Демо-проект с админкой | `npm run dev` | `pnpm dev` |
+| Сборка библиотеки | `npm run build` | `pnpm build` |
 | Проверка Sloyka | `npm run check` | `pnpm check` |
-| Зависимости сервера | `npm run server:setup` | `pnpm server:setup` |
-| Запуск сервера | `npm run server` | `pnpm server` |
-| Сотрудник | `npm run server:user -- anna "Анна"` | `pnpm server:user anna "Анна"` |
-| Тесты сервера | `npm run server:test` | `pnpm server:test` |
 
-На Windows в PowerShell, если скрипты запрещены: `npm.cmd`, `npx.cmd`, `pnpm.cmd`. При передаче пароля через конвейер PowerShell добавляет BOM — `create_user --password-stdin` его убирает.
+На Windows в PowerShell, если скрипты запрещены: `npm.cmd`, `npx.cmd`, `pnpm.cmd`.
